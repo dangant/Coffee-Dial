@@ -250,6 +250,7 @@ def import_all(file: UploadFile = File(...), db: Session = Depends(get_db)):
             flavor_notes_experienced=r.get("flavor_notes_experienced"),
             flavor_notes_accuracy=r.get("flavor_notes_accuracy"),
             comments=r.get("comments"),
+            tier=r.get("tier"),
         ))
     counts["ratings"] = len(data.get("ratings", []))
     db.flush()

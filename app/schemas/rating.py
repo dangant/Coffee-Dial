@@ -1,4 +1,10 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+# The tiers a tasting can give: the tier board's letters bar F, which stays a
+# board-only placement.
+RatingTier = Literal["S", "A", "B", "C", "D", "E"]
 
 
 class RatingBase(BaseModel):
@@ -13,6 +19,7 @@ class RatingBase(BaseModel):
     flavor_notes_experienced: str | None = None
     flavor_notes_accuracy: float | None = None
     comments: str | None = None
+    tier: RatingTier | None = None
 
 
 class RatingCreate(RatingBase):
@@ -31,6 +38,7 @@ class RatingUpdate(BaseModel):
     flavor_notes_experienced: str | None = None
     flavor_notes_accuracy: float | None = None
     comments: str | None = None
+    tier: RatingTier | None = None
 
 
 class RatingRead(RatingBase):

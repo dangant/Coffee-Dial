@@ -19,6 +19,25 @@
     </div>
 </div>
 
+{% set current_tier = brew.rating.tier if brew.rating else None %}
+<div class="form-group">
+    <label>Tier</label>
+    <div class="level-toggle tier-toggle">
+        <label>
+            <input type="radio" name="tier" value="" {{ 'checked' if not current_tier else '' }}>
+            <span class="tier-none">—</span>
+        </label>
+        {% for t in RATING_TIERS %}
+        <label>
+            <input type="radio" name="tier" value="{{ t }}" {{ 'checked' if current_tier == t else '' }}>
+            <span class="tier-{{ t }}">{{ t }}</span>
+        </label>
+        {% endfor %}
+    </div>
+    <small style="display: block; color: var(--text-muted, #888);">
+        Also puts {{ brew.bean_name }} in this tier on the <a href="/tiers">Tier board</a>.</small>
+</div>
+
 <div class="form-grid">
     {% for attr in RATING_ATTRIBUTES %}
     {% set current = (brew.rating[attr] if brew.rating else None) | level_of %}

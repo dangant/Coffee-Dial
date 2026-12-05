@@ -1,7 +1,14 @@
+from typing import get_args
+
 from sqlalchemy.orm import Session
 
+from app.models.brew import Brew
 from app.models.rating import Rating
-from app.schemas.rating import RatingCreate, RatingUpdate
+from app.schemas.rating import RatingCreate, RatingTier, RatingUpdate
+from app.services import tier_service
+
+# S-E, best first — what the rating form offers.
+TIERS = list(get_args(RatingTier))
 
 # The six taste attributes are recorded as Low / Neutral / High rather than a
 # fine-grained scale. They keep their numeric column (1 / 3 / 5) so trends,
@@ -28,11 +35,26 @@ def level_label(value: float | None) -> str:
     return next((label for key, label, _ in LEVELS if key == bucket), "—")
 
 
+def _follow_on_board(db: Session, brew_id: int, tier: str | None, previous: str | None) -> None:
+    """Put the brew's coffee in the tier this tasting gave it.
+
+    Only when the tier was just chosen or changed: re-saving a rating to fix a comment
+    mustn't yank a coffee back from where it was since dragged on the board. Clearing
+    the tier leaves the board alone — taking a coffee off it is the board's job.
+    """
+    if not tier or tier == previous:
+        return
+    brew = db.query(Brew).filter(Brew.id == brew_id).first()
+    if brew:
+        tier_service.place_from_tasting(db, brew.bean_name, tier)
+
+
 def create_rating(db: Session, brew_id: int, data: RatingCreate) -> Rating:
     rating = Rating(brew_id=brew_id, **data.model_dump())
     db.add(rating)
     db.commit()
     db.refresh(rating)
+    _follow_on_board(db, brew_id, rating.tier, None)
     return rating
 
 
@@ -44,10 +66,12 @@ def update_rating(db: Session, brew_id: int, data: RatingUpdate) -> Rating | Non
     rating = db.query(Rating).filter(Rating.brew_id == brew_id).first()
     if not rating:
         return None
+    previous_tier = rating.tier
     for key, value in data.model_dump(exclude_unset=True).items():
         setattr(rating, key, value)
     db.commit()
     db.refresh(rating)
+    _follow_on_board(db, brew_id, rating.tier, previous_tier)
     return rating
 
 

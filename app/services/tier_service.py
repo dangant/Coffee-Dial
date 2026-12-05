@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.brew import Brew
@@ -137,6 +138,22 @@ def place(db: Session, key: str, tier: str | None, position: int = 0) -> TierEnt
     db.commit()
     db.refresh(entry)
     return entry
+
+
+def place_from_tasting(db: Session, bean_name: str | None, tier: str) -> TierEntry | None:
+    """Move a coffee to the tier a brew's rating just gave it — the latest tasting wins.
+
+    It goes to the end of that tier, after the coffees already ranked there by hand.
+    A coffee already in that tier keeps its spot.
+    """
+    key = coffee_key(bean_name)
+    if not key:
+        return None
+    entry = _entry_for_key(db, key)
+    if entry and entry.tier == tier:
+        return entry
+    last = db.query(func.max(TierEntry.position)).filter(TierEntry.tier == tier).scalar()
+    return place(db, key, tier, 0 if last is None else last + 1)
 
 
 def add_manual(db: Session, data: dict) -> TierEntry:

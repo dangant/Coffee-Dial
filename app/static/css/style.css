@@ -393,6 +393,21 @@ tr:hover { background: rgba(107, 68, 35, 0.03); }
     outline-offset: -2px;
 }
 
+/* S-E tier picker on the rating form: the level toggle, in the tier board's colours */
+.tier-toggle span { min-width: 2.6rem; text-align: center; font-weight: 700; }
+.tier-toggle input:checked + span { color: #222; }
+.tier-toggle input:checked + span.tier-none { background: var(--primary); color: #fff; }
+.tier-S { background: #ff7f7f !important; }
+.tier-A { background: #ffbf7f !important; }
+.tier-B { background: #ffdf80 !important; }
+.tier-C { background: #ffff7f !important; }
+.tier-D { background: #bfff7f !important; }
+.tier-E { background: #7fff7f !important; }
+.tier-toggle input:not(:checked) + span[class*="tier-"]:not(.tier-none) {
+    background: var(--surface) !important;
+}
+.tier-badge { color: #222; font-weight: 700; }
+
 /* Level readout on the brew detail page */
 .level-badge {
     display: inline-block;

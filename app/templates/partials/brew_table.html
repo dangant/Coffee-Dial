@@ -46,6 +46,7 @@
                     {% if brew.rating.taste_score %}
                     <span class="badge badge-score" title="Taste">T {{ brew.rating.taste_score }}</span>
                     {% endif %}
+                    {% if brew.rating.tier %}<span class="badge tier-badge tier-{{ brew.rating.tier }}" title="Tier">{{ brew.rating.tier }}</span>{% endif %}
                 {% else %}
                     <a href="/brews/{{ brew.id }}" style="color: var(--text-muted); font-size: 0.85rem;">Rate</a>
                 {% endif %}

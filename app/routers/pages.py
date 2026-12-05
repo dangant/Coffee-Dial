@@ -29,6 +29,7 @@ templates = Jinja2Templates(directory="app/templates")
 # form and the brew detail page.
 templates.env.globals["RATING_ATTRIBUTES"] = rating_service.ATTRIBUTES
 templates.env.globals["RATING_LEVELS"] = rating_service.LEVELS
+templates.env.globals["RATING_TIERS"] = rating_service.TIERS
 templates.env.filters["level_of"] = rating_service.level_of
 templates.env.filters["level_label"] = rating_service.level_label
 
@@ -433,6 +434,7 @@ def submit_rating(
     flavor_notes_confirmed: list[str] = Form([]),
     flavor_notes_experienced: str = Form(""),
     comments: str = Form(""),
+    tier: str = Form(""),
     db: Session = Depends(get_db),
 ):
     # Calculate flavor accuracy from confirmed checkboxes
@@ -457,6 +459,7 @@ def submit_rating(
         flavor_notes_experienced=confirmed_str or flavor_notes_experienced or None,
         flavor_notes_accuracy=flavor_accuracy,
         comments=comments or None,
+        tier=tier if tier in rating_service.TIERS else None,
     )
     existing = rating_service.get_rating(db, brew_id)
     if existing:

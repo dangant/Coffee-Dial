@@ -73,6 +73,9 @@ with engine.connect() as conn:
     if "taste_score" not in rating_cols:
         conn.execute(text("ALTER TABLE ratings ADD COLUMN taste_score FLOAT"))
         conn.commit()
+    if "ratings" in tables:
+        _add_column(conn, "ratings", "tier", "VARCHAR(2)", rating_cols)
+        conn.commit()
 
     # Add per-pour schedule columns to existing brews tables
     if "brews" in tables:

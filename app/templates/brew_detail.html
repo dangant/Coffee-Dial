@@ -172,6 +172,9 @@
         {% else %}
         <span class="badge" style="opacity:0.6;" title="Not rated yet">Taste —</span>
         {% endif %}
+        {% if brew.rating.tier %}
+        <span class="badge tier-badge tier-{{ brew.rating.tier }}" title="Tier for this tasting">Tier {{ brew.rating.tier }}</span>
+        {% endif %}
     </h2>
     <div class="detail-grid" style="margin-top: 1rem;">
         {% for attr in RATING_ATTRIBUTES %}

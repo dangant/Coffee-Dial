@@ -1,4 +1,4 @@
-from sqlalchemy import Float, ForeignKey, Integer, Text
+from sqlalchemy import Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -22,5 +22,8 @@ class Rating(Base):
     flavor_notes_experienced: Mapped[str | None] = mapped_column(Text, nullable=True)
     flavor_notes_accuracy: Mapped[float | None] = mapped_column(Float, nullable=True)
     comments: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # S-E verdict on this cup. Choosing one also puts the coffee in that tier on the
+    # tier board (rating_service._follow_on_board).
+    tier: Mapped[str | None] = mapped_column(String(2), nullable=True)
 
     brew: Mapped["Brew"] = relationship("Brew", back_populates="rating")
