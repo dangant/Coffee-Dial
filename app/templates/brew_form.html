@@ -24,7 +24,15 @@
     </div>
     {% endif %}
 
-    <form method="post" action="{{ '/brews/' ~ brew.id ~ '/edit' if brew else '/brews/new' }}">
+    {% if copy_from %}
+    <div style="margin-bottom: 1.5rem; padding: 0.6rem 0.85rem; background: rgba(120, 160, 255, 0.08); border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem;">
+        Copied from <a href="/brews/{{ copy_from.id }}">{{ copy_from.roaster }} — {{ copy_from.bean_name }}</a>
+        ({{ copy_from.brew_date }}). Change what's different and save.
+    </div>
+    {% endif %}
+
+    <form method="post" action="{{ '/brews/' ~ brew.id ~ '/edit' if brew else '/brews/new' }}"
+          {% if copy_from %}data-copy-from="{{ copy_from.id }}"{% endif %}>
         <input type="hidden" name="template_id" value="{{ brew.template_id or '' if brew else '' }}">
 
         <h3 style="margin-bottom: 1rem; color: var(--primary);">Bean Info</h3>

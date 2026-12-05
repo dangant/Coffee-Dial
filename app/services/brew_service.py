@@ -44,6 +44,30 @@ def get_brew(db: Session, brew_id: int) -> Brew | None:
     )
 
 
+# Copying a brew leaves these behind. Notes are observations about that one cup
+# (the template prefill doesn't carry them forward either); the date, rating and
+# the two stats flags belong to the brew they were recorded on. template_id is
+# left for _link_template to re-derive at save, so a copy switched to another
+# bean doesn't stay linked to the old bean's recipe.
+_NOT_COPIED = {"notes"}
+
+
+def copy_values(brew: Brew) -> dict:
+    """A past brew as the New Brew form should load it: everything worth reusing.
+
+    For coffees with no template — an advent calendar, a one-off bag — copying
+    yesterday's brew and changing the bean beats typing the recipe in again.
+    """
+    values = {
+        field: getattr(brew, field)
+        for field in template_service.TEMPLATE_FIELDS
+        if field not in _NOT_COPIED
+    }
+    values["grind_suggestion_um"] = brew.grind_suggestion_um
+    values["bean_id"] = brew.bean_id
+    return values
+
+
 _SIZE_FILTER = re.compile(r"(\d*)\s*(-?)\s*(\d*)\s*(?:µm|um)?")
 
 

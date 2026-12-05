@@ -47,6 +47,7 @@
                 <th>Size (µm)</th>
                 <th>Grinder</th>
                 <th>Score (E / T)</th>
+                <th></th>
             </tr>
         </thead>
         <tbody>
@@ -69,6 +70,7 @@
                         <span style="color: var(--text-muted)">—</span>
                     {% endif %}
                 </td>
+                <td><a href="/brews/new?copy={{ brew.id }}" class="btn btn-outline btn-sm" title="Start a new brew from this one">Copy</a></td>
             </tr>
             {% endfor %}
         </tbody>

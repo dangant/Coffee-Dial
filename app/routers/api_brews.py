@@ -56,6 +56,15 @@ def get_brew(brew_id: int, db: Session = Depends(get_db)):
     return brew
 
 
+@router.get("/{brew_id}/prefill")
+def get_brew_prefill(brew_id: int, db: Session = Depends(get_db)):
+    """The brew as the new-brew form's Copy loads it (see brew_service.copy_values)."""
+    brew = brew_service.get_brew(db, brew_id)
+    if not brew:
+        raise HTTPException(status_code=404, detail="Brew not found")
+    return brew_service.copy_values(brew)
+
+
 @router.put("/{brew_id}", response_model=BrewRead)
 def update_brew(brew_id: int, data: BrewUpdate, db: Session = Depends(get_db)):
     brew = brew_service.update_brew(db, brew_id, data)

@@ -67,6 +67,66 @@ function syncMethodToDevice(deviceEl) {
     if (methodEl) setFieldValue(methodEl, method);
 }
 
+// Fill the brew form from a prefill payload — a template's or a past brew's, which
+// share field names. Fields the payload leaves null keep what the form already has.
+function applyPrefill(data) {
+    const fieldMap = {
+        roaster: 'roaster', bean_name: 'bean_name', bean_origin: 'bean_origin',
+        bean_process: 'bean_process', roast_date: 'roast_date', roast_level: 'roast_level',
+        bean_amount_grams: 'bean_amount_grams', grind_setting: 'grind_setting',
+        grind_suggestion_um: 'grind_suggestion_um',
+        grinder: 'grinder', bloom_time_seconds: 'bloom_time_seconds',
+        bloom_water_ml: 'bloom_water_ml', water_amount_ml: 'water_amount_ml',
+        brew_method: 'brew_method', brew_device: 'brew_device',
+        first_pour_grams: 'first_pour_grams', second_pour_grams: 'second_pour_grams',
+        final_pour_grams: 'final_pour_grams', pour_method: 'pour_method',
+        water_filter_type: 'water_filter_type',
+        altitude_ft: 'altitude_ft', notes: 'notes',
+    };
+    for (const [key, formName] of Object.entries(fieldMap)) {
+        const el = document.querySelector(`[name="${formName}"]`);
+        if (el && data[key] != null) setFieldValue(el, data[key]);
+    }
+    // Point the bean picker at the prefill's coffee, so loading a recipe doesn't
+    // look like a brand new bean about to be minted.
+    const beanEl = document.querySelector('[name="bean_id"]');
+    if (beanEl && data.bean_id != null) {
+        beanEl.value = String(data.bean_id);
+        if (beanEl.value) beanPicked(beanEl);
+    }
+    // Time fields render as m:ss
+    for (const field of ['brew_time_seconds', 'bloom_pour_time_seconds',
+                         'first_pour_time_seconds', 'second_pour_time_seconds',
+                         'final_pour_time_seconds']) {
+        if (data[field] != null) {
+            const el = document.querySelector(`[name="${field}"]`);
+            if (el) {
+                const m = Math.floor(data[field] / 60);
+                const s = data[field] % 60;
+                el.value = `${m}:${String(s).padStart(2, '0')}`;
+            }
+        }
+    }
+    // Handle water temp
+    if (data.water_temp_f != null) {
+        const tempInput = document.getElementById('water-temp-input');
+        if (tempInput) tempInput.value = data.water_temp_f;
+        toggleTemp('F');
+    } else if (data.water_temp_c != null) {
+        const tempInput = document.getElementById('water-temp-input');
+        if (tempInput) tempInput.value = data.water_temp_c;
+        toggleTemp('C');
+    }
+    // Handle flavor notes checkboxes
+    if (data.flavor_notes_expected) {
+        const notes = data.flavor_notes_expected.split(', ');
+        document.querySelectorAll('[name="flavor_notes_expected"]').forEach(cb => {
+            cb.checked = notes.includes(cb.value);
+        });
+        enforceCheckboxLimit(4);
+    }
+}
+
 // Template loading
 async function loadTemplate(selectEl) {
     const id = selectEl.value;
@@ -79,61 +139,7 @@ async function loadTemplate(selectEl) {
         const resp = await fetch(`/api/v1/templates/${id}/prefill`);
         if (!resp.ok) return;
         const data = await resp.json();
-        const fieldMap = {
-            roaster: 'roaster', bean_name: 'bean_name', bean_origin: 'bean_origin',
-            bean_process: 'bean_process', roast_date: 'roast_date', roast_level: 'roast_level',
-            bean_amount_grams: 'bean_amount_grams', grind_setting: 'grind_setting',
-            grind_suggestion_um: 'grind_suggestion_um',
-            grinder: 'grinder', bloom_time_seconds: 'bloom_time_seconds',
-            bloom_water_ml: 'bloom_water_ml', water_amount_ml: 'water_amount_ml',
-            brew_method: 'brew_method', brew_device: 'brew_device',
-            first_pour_grams: 'first_pour_grams', second_pour_grams: 'second_pour_grams',
-            final_pour_grams: 'final_pour_grams', pour_method: 'pour_method',
-            water_filter_type: 'water_filter_type',
-            altitude_ft: 'altitude_ft', notes: 'notes',
-        };
-        for (const [key, formName] of Object.entries(fieldMap)) {
-            const el = document.querySelector(`[name="${formName}"]`);
-            if (el && data[key] != null) setFieldValue(el, data[key]);
-        }
-        // Point the bean picker at the template's coffee, so loading a recipe doesn't
-        // look like a brand new bean about to be minted.
-        const beanEl = document.querySelector('[name="bean_id"]');
-        if (beanEl && data.bean_id != null) {
-            beanEl.value = String(data.bean_id);
-            if (beanEl.value) beanPicked(beanEl);
-        }
-        // Time fields render as m:ss
-        for (const field of ['brew_time_seconds', 'bloom_pour_time_seconds',
-                             'first_pour_time_seconds', 'second_pour_time_seconds',
-                             'final_pour_time_seconds']) {
-            if (data[field] != null) {
-                const el = document.querySelector(`[name="${field}"]`);
-                if (el) {
-                    const m = Math.floor(data[field] / 60);
-                    const s = data[field] % 60;
-                    el.value = `${m}:${String(s).padStart(2, '0')}`;
-                }
-            }
-        }
-        // Handle water temp
-        if (data.water_temp_f != null) {
-            const tempInput = document.getElementById('water-temp-input');
-            if (tempInput) tempInput.value = data.water_temp_f;
-            toggleTemp('F');
-        } else if (data.water_temp_c != null) {
-            const tempInput = document.getElementById('water-temp-input');
-            if (tempInput) tempInput.value = data.water_temp_c;
-            toggleTemp('C');
-        }
-        // Handle flavor notes checkboxes
-        if (data.flavor_notes_expected) {
-            const notes = data.flavor_notes_expected.split(', ');
-            document.querySelectorAll('[name="flavor_notes_expected"]').forEach(cb => {
-                cb.checked = notes.includes(cb.value);
-            });
-            enforceCheckboxLimit(4);
-        }
+        applyPrefill(data);
         // Set template_id hidden field
         const tplIdEl = document.querySelector('[name="template_id"]');
         if (tplIdEl) tplIdEl.value = id;
@@ -144,6 +150,28 @@ async function loadTemplate(selectEl) {
         console.error('Failed to load template:', e);
     }
 }
+
+// Copy a past brew into the new-brew form (/brews/new?copy=<id>), for coffees with
+// no template: everything but the date, rating, notes and flags comes over, and only
+// what's different needs changing. The brew links to a template at save time if its
+// coffee has one, so no template_id is set here.
+async function loadBrewCopy(brewId) {
+    resetBrewForm();
+    try {
+        const resp = await fetch(`/api/v1/brews/${brewId}/prefill`);
+        if (!resp.ok) return;
+        applyPrefill(await resp.json());
+        // A dose change on the copy scales its pours, as it does for a template.
+        captureDoseBaseline();
+    } catch (e) {
+        console.error('Failed to copy brew:', e);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.querySelector('form[data-copy-from]');
+    if (form) loadBrewCopy(form.dataset.copyFrom);
+});
 
 // Slider value display
 function updateSliderValue(slider) {

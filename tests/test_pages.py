@@ -209,3 +209,52 @@ def test_device_method_follows_the_majority_of_its_brews(db):
     mapping = lookup_service.device_methods(db)
     assert mapping["Chemex"] == "Espresso"  # history beats the seeded default
     assert mapping["V60 01"] == "Pour Over"
+
+
+def test_a_past_brew_copies_into_the_new_brew_form(client):
+    """Idea #18: no template per bean, so copy yesterday's brew and change what differs."""
+    src = _brew(client, roaster="Onyx", bean_name="Colombia Aponte Village Honey",
+                bean_process="Honey", grind_setting="2.6.0", grind_suggestion_um=720,
+                grinder="Comandante C40", brew_device="V60 02", bean_amount_grams=20.0,
+                water_amount_ml=320.0, first_pour_grams=60, first_pour_time_seconds=45,
+                water_temp_f=205, flavor_notes_expected="Honey, Plum",
+                notes="Ran a little fast", is_first_brew=True, brewed_for_friend=True)
+
+    data = client.get(f"/api/v1/brews/{src['id']}/prefill").json()
+    assert data["bean_name"] == "Colombia Aponte Village Honey"
+    # Points the bean picker at the same coffee rather than minting a new one.
+    assert data["bean_id"] is not None
+    assert data["grind_setting"] == "2.6.0"
+    assert data["grind_suggestion_um"] == 720
+    assert data["grinder"] == "Comandante C40"
+    assert data["brew_device"] == "V60 02"
+    assert data["bean_amount_grams"] == 20.0
+    assert data["first_pour_time_seconds"] == 45
+    assert data["water_temp_f"] == 205
+    assert data["flavor_notes_expected"] == "Honey, Plum"
+    # What belongs to the old cup stays with it.
+    for left_behind in ("brew_date", "notes", "rating", "is_first_brew",
+                        "brewed_for_friend", "template_id", "id"):
+        assert left_behind not in data, left_behind
+
+    assert client.get("/api/v1/brews/99999/prefill").status_code == 404
+
+
+def test_new_brew_form_starts_from_a_copied_brew(client):
+    src = _brew(client, bean_name="Advent Day One")
+    html = client.get(f"/brews/new?copy={src['id']}").text
+    assert f'data-copy-from="{src["id"]}"' in html
+    assert "Copied from" in html and "Advent Day One" in html
+
+    # A brew that's gone gives the ordinary blank form, not an error.
+    resp = client.get("/brews/new?copy=99999")
+    assert resp.status_code == 200
+    assert "data-copy-from" not in resp.text and "Copied from" not in resp.text
+
+
+def test_every_brew_list_offers_copy(client):
+    src = _brew(client, bean_name="Advent Day Two")
+    link = f'href="/brews/new?copy={src["id"]}"'
+    assert link in client.get(f"/brews/{src['id']}").text
+    assert link in client.get("/brews").text
+    assert link in client.get("/").text

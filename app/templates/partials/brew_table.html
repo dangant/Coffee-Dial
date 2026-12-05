@@ -13,6 +13,7 @@
                two lines on flagged rows and left the table ragged. #}
             <th></th>
             <th>Score (E / T)</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
@@ -49,6 +50,7 @@
                     <a href="/brews/{{ brew.id }}" style="color: var(--text-muted); font-size: 0.85rem;">Rate</a>
                 {% endif %}
             </td>
+            <td><a href="/brews/new?copy={{ brew.id }}" class="btn btn-outline btn-sm" title="Start a new brew from this one">Copy</a></td>
         </tr>
         {% endfor %}
     </tbody>

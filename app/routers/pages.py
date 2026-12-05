@@ -157,10 +157,13 @@ def brew_list(
 
 
 @router.get("/brews/new", response_class=HTMLResponse)
-def new_brew_form(request: Request, db: Session = Depends(get_db)):
+def new_brew_form(request: Request, copy: int | None = None, db: Session = Depends(get_db)):
     lookups = _get_lookups(db)
     ctx = {
         "request": request, "brew": None, "last_brew": None,
+        # ?copy=<id> starts from a past brew; the form fills itself via loadBrewCopy.
+        # An id that no longer exists just gives the blank form.
+        "copy_from": brew_service.get_brew(db, copy) if copy else None,
         "today": date.today().isoformat(),
         # Only offer templates whose bean is on the shelf with grams remaining
         "templates_list": template_service.list_templates_on_shelf(db),
