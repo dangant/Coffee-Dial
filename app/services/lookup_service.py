@@ -1,6 +1,47 @@
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.models.brew import Brew
 from app.models.lookups import BrewDevice, BrewMethod, FlavorNote, Grinder
+
+# What a new brew or template starts with in the Grinder field. A template or a
+# copied-over brew that names another grinder still wins; this only fills a blank.
+DEFAULT_GRINDER = "1Zpresso J-Max"
+
+# Each device implies exactly one method. These cover the seeded devices before
+# anything has been brewed on them; after that, brew history decides.
+_DEVICE_METHOD_DEFAULTS = {
+    "Flair Espresso": "Espresso",
+    "Chemex": "Pour Over",
+    "V60 01": "Pour Over",
+    "V60 02": "Pour Over",
+    "Kalita Wave 185": "Pour Over",
+}
+
+
+def device_methods(db: Session) -> dict[str, str]:
+    """Device name -> the brew method that goes with it.
+
+    Picking a device on the brew form sets the method from this, so the two fields
+    are filled once. A device's own history wins over the seeded default, taking the
+    method it has been logged with most; a device added inline learns its method
+    from the first brew saved with it.
+    """
+    mapping = dict(_DEVICE_METHOD_DEFAULTS)
+    rows = (
+        db.query(Brew.brew_device, Brew.brew_method, func.count(Brew.id))
+        .filter(Brew.brew_device.isnot(None), Brew.brew_device != "",
+                Brew.brew_method.isnot(None), Brew.brew_method != "")
+        .group_by(Brew.brew_device, Brew.brew_method)
+        .all()
+    )
+    best: dict[str, tuple[int, str]] = {}
+    # Sorted so a tie lands on the same method every time.
+    for device, method, count in sorted(rows, key=lambda r: (r[0], -r[2], r[1])):
+        if device not in best:
+            best[device] = (count, method)
+    mapping.update({device: method for device, (_, method) in best.items()})
+    return mapping
 
 
 def list_flavor_notes(db: Session) -> list[FlavorNote]:

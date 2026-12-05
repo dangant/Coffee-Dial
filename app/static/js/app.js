@@ -14,6 +14,10 @@ function resetBrewForm() {
         const el = document.querySelector(`[name="${name}"]`);
         if (el) el.value = '';
     });
+    // Blank is "no grinder", not "start over" — go back to the default grinder.
+    // A template that names its own grinder overwrites this when it loads.
+    const grinderEl = document.querySelector('select[name="grinder"]');
+    if (grinderEl && grinderEl.dataset.default) setFieldValue(grinderEl, grinderEl.dataset.default);
     const btEl = document.querySelector('[name="brew_time_seconds"]');
     if (btEl) btEl.value = '';
     const notesEl = document.querySelector('[name="notes"]');
@@ -49,6 +53,18 @@ function setFieldValue(el, value) {
         el.add(new Option(value, value));
     }
     el.value = value;
+}
+
+// A device implies its method (a V60 is a pour over), so picking the device fills
+// the method in. Each device option carries its method in data-method, worked out
+// server-side from brew history; a device with nothing to go on leaves it alone.
+// The method stays editable afterwards.
+function syncMethodToDevice(deviceEl) {
+    const opt = deviceEl.selectedOptions[0];
+    const method = opt && opt.dataset.method;
+    if (!method) return;
+    const methodEl = document.querySelector('select[name="brew_method"]');
+    if (methodEl) setFieldValue(methodEl, method);
 }
 
 // Template loading

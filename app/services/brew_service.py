@@ -1,3 +1,4 @@
+import re
 from datetime import date
 
 from sqlalchemy import desc, or_
@@ -43,6 +44,31 @@ def get_brew(db: Session, brew_id: int) -> Brew | None:
     )
 
 
+_SIZE_FILTER = re.compile(r"(\d*)\s*(-?)\s*(\d*)\s*(?:µm|um)?")
+
+
+def parse_size_filter(size: str | None) -> tuple[int | None, int | None] | None:
+    """Read the brew history's Size box into (low, high) microns, either end open.
+
+    "720" is that exact size — a grinder setting converts to one fixed micron value,
+    so brews ground alike share it. "700-750" is a range, "700-" and "-750" are
+    open-ended. Anything else (half-typed, a stray letter) means no size filter
+    rather than an empty table.
+    """
+    if not size or not size.strip():
+        return None
+    m = _SIZE_FILTER.fullmatch(size.strip())
+    if not m:
+        return None
+    low, dash, high = m.groups()
+    if not low and not high:
+        return None
+    if not dash:
+        # "720 750" — two numbers with no dash between them isn't a size.
+        return (int(low), int(low)) if not high else None
+    return (int(low) if low else None), (int(high) if high else None)
+
+
 def list_brews(
     db: Session,
     skip: int = 0,
@@ -53,6 +79,7 @@ def list_brews(
     date_to: date | None = None,
     bean_name: str | None = None,
     grind: str | None = None,
+    size: str | None = None,
 ) -> list[Brew]:
     query = db.query(Brew).options(joinedload(Brew.rating))
     if roaster:
@@ -68,6 +95,13 @@ def list_brews(
             Brew.grind_setting.ilike(f"%{grind}%"),
             Brew.grinder.ilike(f"%{grind}%"),
         ))
+    bounds = parse_size_filter(size)
+    if bounds:
+        low, high = bounds
+        if low is not None:
+            query = query.filter(Brew.grind_suggestion_um >= low)
+        if high is not None:
+            query = query.filter(Brew.grind_suggestion_um <= high)
     if date_from:
         query = query.filter(Brew.brew_date >= date_from)
     if date_to:

@@ -97,6 +97,9 @@ def _get_lookups(db: Session) -> dict:
         "brew_devices": lookup_service.list_brew_devices(db),
         "brew_methods": lookup_service.list_brew_methods(db),
         "grinders": lookup_service.list_grinders(db),
+        "default_grinder": lookup_service.DEFAULT_GRINDER,
+        # Picking a device fills in its method (see syncMethodToDevice in app.js).
+        "device_methods": lookup_service.device_methods(db),
         # Feeds the bean picker on the brew and template forms.
         "beans": bean_service.list_beans(db),
     }
@@ -133,11 +136,12 @@ def brew_list(
     brew_method: str | None = None,
     bean_name: str | None = None,
     grind: str | None = None,
+    size: str | None = None,
     db: Session = Depends(get_db),
 ):
     brews = brew_service.list_brews(
         db, roaster=roaster, brew_method=brew_method,
-        bean_name=bean_name, grind=grind,
+        bean_name=bean_name, grind=grind, size=size,
     )
     # At most one first-brew marker per coffee — see brew_service for why.
     first_brew_ids = brew_service.effective_first_brew_ids(db)
@@ -148,7 +152,7 @@ def brew_list(
     return templates.TemplateResponse("brew_list.html", {
         "request": request, "brews": brews, "first_brew_ids": first_brew_ids,
         "roaster": roaster or "", "brew_method": brew_method or "",
-        "bean_name": bean_name or "", "grind": grind or "",
+        "bean_name": bean_name or "", "grind": grind or "", "size": size or "",
     })
 
 

@@ -25,11 +25,12 @@ def list_brews(
     date_to: date | None = None,
     bean_name: str | None = None,
     grind: str | None = None,
+    size: str | None = None,
     db: Session = Depends(get_db),
 ):
     brews = brew_service.list_brews(
         db, skip, limit, roaster, brew_method, date_from, date_to,
-        bean_name=bean_name, grind=grind,
+        bean_name=bean_name, grind=grind, size=size,
     )
     results = []
     for b in brews:

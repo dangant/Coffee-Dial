@@ -120,3 +120,92 @@ def test_a_brew_without_a_grind_size_shows_a_dash(client):
     resp = client.get("/brews")
     assert resp.status_code == 200
     assert "No Size Recorded" in resp.text
+
+
+def _brew(client, **overrides):
+    payload = {
+        "brew_date": "2025-04-01", "roaster": "Onyx", "bean_name": "Geometry",
+        "bean_amount_grams": 18.0, "water_amount_ml": 300.0, "brew_method": "Pour Over",
+    }
+    payload.update(overrides)
+    resp = client.post("/api/v1/brews/", json=payload)
+    assert resp.status_code in (200, 201), resp.text
+    return resp.json()
+
+
+def test_brew_list_filters_by_grind_size(client):
+    """The Size box lines up brews ground to the same micron size."""
+    _brew(client, bean_name="At Seven Twenty", grind_suggestion_um=720)
+    _brew(client, bean_name="At Seven Forty", grind_suggestion_um=740)
+    _brew(client, bean_name="At Five Seventy", grind_suggestion_um=570)
+    _brew(client, bean_name="Never Measured")
+
+    resp = client.get("/brews")
+    assert 'name="size"' in resp.text
+
+    def shown(size):
+        text = client.get(f"/brews?size={size}", headers={"HX-Request": "true"}).text
+        return {name for name in ("At Seven Twenty", "At Seven Forty", "At Five Seventy",
+                                  "Never Measured") if name in text}
+
+    assert shown("720") == {"At Seven Twenty"}
+    assert shown("720µm") == {"At Seven Twenty"}
+    assert shown("700-750") == {"At Seven Twenty", "At Seven Forty"}
+    assert shown("700-") == {"At Seven Twenty", "At Seven Forty"}
+    assert shown("-600") == {"At Five Seventy"}
+    # Half-typed or junk input leaves the table unfiltered rather than empty.
+    assert shown("") == shown("abc") == shown("-") == {
+        "At Seven Twenty", "At Seven Forty", "At Five Seventy", "Never Measured"}
+
+    # The JSON list takes the same filter.
+    names = [b["bean_name"] for b in client.get("/api/v1/brews/?size=700-750").json()]
+    assert sorted(names) == ["At Seven Forty", "At Seven Twenty"]
+
+
+def test_new_brew_and_template_forms_default_to_the_jmax(client):
+    import re
+    for url in ("/brews/new", "/templates/new"):
+        html = client.get(url).text
+        assert re.search(r'<option value="1Zpresso J-Max"\s+selected>', html), url
+
+
+def test_editing_keeps_the_saved_grinder(client):
+    import re
+    brew = _brew(client, grinder="Comandante C40")
+    html = client.get(f"/brews/{brew['id']}/edit").text
+    assert re.search(r'<option value="Comandante C40"\s+selected>', html)
+    assert not re.search(r'<option value="1Zpresso J-Max"\s+selected>', html)
+
+    brew = _brew(client)  # saved with no grinder: editing must not invent one
+    html = client.get(f"/brews/{brew['id']}/edit").text
+    assert not re.search(r'<option value="1Zpresso J-Max"\s+selected>', html)
+
+
+def test_each_device_carries_its_method(client):
+    """Picking a device on the form fills the method in from data-method."""
+    html = client.get("/brews/new").text
+    assert 'value="V60 02" data-method="Pour Over"' in html
+    assert 'value="Flair Espresso" data-method="Espresso"' in html
+    assert 'onchange="syncMethodToDevice(this)"' in html
+
+    # A device added inline learns its method from the brews logged with it.
+    client.post("/api/v1/lookups/brew-devices", json={"name": "Decent DE1"})
+    html = client.get("/brews/new").text
+    assert 'value="Decent DE1" data-method=""' in html
+    _brew(client, brew_device="Decent DE1", brew_method="Espresso")
+    html = client.get("/templates/new").text
+    assert 'value="Decent DE1" data-method="Espresso"' in html
+
+
+def test_device_method_follows_the_majority_of_its_brews(db):
+    from app.services import lookup_service
+    from app.models.brew import Brew
+    from datetime import date
+    for method in ("Pour Over", "Espresso", "Espresso"):
+        db.add(Brew(brew_date=date(2025, 1, 1), roaster="X", bean_name="Y",
+                    bean_amount_grams=18, water_amount_ml=36,
+                    brew_method=method, brew_device="Chemex"))
+    db.commit()
+    mapping = lookup_service.device_methods(db)
+    assert mapping["Chemex"] == "Espresso"  # history beats the seeded default
+    assert mapping["V60 01"] == "Pour Over"

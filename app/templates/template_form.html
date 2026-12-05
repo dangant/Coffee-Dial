@@ -148,11 +148,16 @@
             </div>
             <div class="form-group">
                 <label>Grinder</label>
+                {# A new template starts on the default grinder; editing keeps what was saved. #}
+                {% set _grinder = template.grinder if template else default_grinder %}
                 <select name="grinder">
                     <option value="">—</option>
                     {% for g in grinders %}
-                    <option value="{{ g.name }}" {{ 'selected' if template and template.grinder == g.name else '' }}>{{ g.name }}</option>
+                    <option value="{{ g.name }}" {{ 'selected' if _grinder == g.name else '' }}>{{ g.name }}</option>
                     {% endfor %}
+                    {% if not template and default_grinder not in grinders|map(attribute='name')|list %}
+                    <option value="{{ default_grinder }}" selected>{{ default_grinder }}</option>
+                    {% endif %}
                 </select>
                 <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem; align-items: center;">
                     <input type="text" id="new-grinder-input" placeholder="Or add new grinder..." style="flex: 1;"
@@ -176,10 +181,10 @@
             </div>
             <div class="form-group">
                 <label>Brew Device</label>
-                <select name="brew_device">
+                <select name="brew_device" onchange="syncMethodToDevice(this)">
                     <option value="">—</option>
                     {% for device in brew_devices %}
-                    <option value="{{ device.name }}" {{ 'selected' if template and template.brew_device == device.name else '' }}>{{ device.name }}</option>
+                    <option value="{{ device.name }}" data-method="{{ device_methods.get(device.name, '') }}" {{ 'selected' if template and template.brew_device == device.name else '' }}>{{ device.name }}</option>
                     {% endfor %}
                 </select>
                 <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem; align-items: center;">
