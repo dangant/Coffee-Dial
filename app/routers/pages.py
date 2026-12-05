@@ -1,3 +1,5 @@
+import hashlib
+import os
 from datetime import date
 from typing import Annotated
 from urllib.parse import urlparse
@@ -29,6 +31,33 @@ templates.env.globals["RATING_ATTRIBUTES"] = rating_service.ATTRIBUTES
 templates.env.globals["RATING_LEVELS"] = rating_service.LEVELS
 templates.env.filters["level_of"] = rating_service.level_of
 templates.env.filters["level_label"] = rating_service.level_label
+
+_STATIC_DIR = "app/static"
+_asset_versions: dict[str, tuple[float, str]] = {}
+
+
+def asset_url(path: str) -> str:
+    """/static/<path> with a content hash on it, so a deploy reaches the browser.
+
+    The static files go out with no Cache-Control, so a browser may keep reusing
+    yesterday's app.js under the same URL — new markup calling a function the old
+    script doesn't have, and failing silently. The hash changes the URL whenever
+    the file does. Keyed on mtime so an edit during development is picked up too.
+    """
+    full = os.path.join(_STATIC_DIR, path)
+    try:
+        mtime = os.path.getmtime(full)
+    except OSError:
+        return f"/static/{path}"
+    cached = _asset_versions.get(path)
+    if not cached or cached[0] != mtime:
+        with open(full, "rb") as f:
+            cached = (mtime, hashlib.md5(f.read()).hexdigest()[:10])
+        _asset_versions[path] = cached
+    return f"/static/{path}?v={cached[1]}"
+
+
+templates.env.globals["asset_url"] = asset_url
 
 
 def _parse_time_seconds(value: str, field: str = "time") -> int | None:

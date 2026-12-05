@@ -31,6 +31,7 @@ function resetBrewForm() {
     if (tplIdEl) tplIdEl.value = '';
     showTemplateProductLink(null);
     captureDoseBaseline();
+    syncMethodToDevice();
 }
 
 // Pre-tick "first brew" for a template nothing has been brewed from yet.
@@ -55,17 +56,53 @@ function setFieldValue(el, value) {
     el.value = value;
 }
 
-// A device implies its method (a V60 is a pour over), so picking the device fills
-// the method in. Each device option carries its method in data-method, worked out
-// server-side from brew history; a device with nothing to go on leaves it alone.
-// The method stays editable afterwards.
+// A device implies its method (a V60 is a pour over), so the device sets the method
+// and locks it: one field to fill, and no way to log a V60 as an espresso. Each device
+// option carries its method in data-method, worked out server-side from brew history.
+// A device with nothing to go on (just added, never brewed) leaves the method open,
+// and so does clearing the device. To change the method, change the device.
+//
+// A disabled <select> isn't submitted, so while locked a hidden input carries the
+// method under the same name; it's disabled again when the lock comes off.
 function syncMethodToDevice(deviceEl) {
-    const opt = deviceEl.selectedOptions[0];
-    const method = opt && opt.dataset.method;
-    if (!method) return;
+    deviceEl = deviceEl || document.querySelector('select[name="brew_device"]');
     const methodEl = document.querySelector('select[name="brew_method"]');
-    if (methodEl) setFieldValue(methodEl, method);
+    if (!deviceEl || !methodEl) return;
+    const opt = deviceEl.selectedOptions[0];
+    const method = deviceEl.value && opt ? opt.dataset.method : '';
+    const group = methodEl.closest('.form-group');
+
+    let carrier = document.getElementById('brew-method-locked');
+    if (!carrier) {
+        carrier = document.createElement('input');
+        carrier.type = 'hidden';
+        carrier.name = 'brew_method';
+        carrier.id = 'brew-method-locked';
+        carrier.disabled = true;
+        methodEl.after(carrier);
+    }
+    let hint = document.getElementById('brew-method-lock-hint');
+    if (!hint) {
+        hint = document.createElement('small');
+        hint.id = 'brew-method-lock-hint';
+        hint.style.cssText = 'display: none; margin-top: 0.35rem; color: var(--text-muted, #888);';
+        carrier.after(hint);
+    }
+    // The "add new method" row would pick a method the device already decides.
+    const addRow = group && group.querySelector('#new-method-input');
+    const addControls = addRow ? [addRow, addRow.nextElementSibling] : [];
+
+    const locked = !!method;
+    if (locked) setFieldValue(methodEl, method);
+    methodEl.disabled = locked;
+    carrier.disabled = !locked;
+    carrier.value = locked ? method : '';
+    addControls.forEach(el => { if (el) el.disabled = locked; });
+    hint.textContent = locked ? `Set by ${deviceEl.value} — change the device to change it.` : '';
+    hint.style.display = locked ? 'block' : 'none';
 }
+
+document.addEventListener('DOMContentLoaded', () => syncMethodToDevice());
 
 // Fill the brew form from a prefill payload — a template's or a past brew's, which
 // share field names. Fields the payload leaves null keep what the form already has.
@@ -125,6 +162,8 @@ function applyPrefill(data) {
         });
         enforceCheckboxLimit(4);
     }
+    // The device was set directly, which fires no change event — apply its lock.
+    syncMethodToDevice();
 }
 
 // Template loading
@@ -300,6 +339,8 @@ async function addBrewDevice() {
             opt.textContent = device.name;
             opt.selected = true;
             select.appendChild(opt);
+            // A new device has no method yet, so this unlocks the method to pick one.
+            syncMethodToDevice(select);
         }
         input.value = '';
     } catch (e) {

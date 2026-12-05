@@ -258,3 +258,18 @@ def test_every_brew_list_offers_copy(client):
     assert link in client.get(f"/brews/{src['id']}").text
     assert link in client.get("/brews").text
     assert link in client.get("/").text
+
+
+def test_scripts_are_versioned_so_a_deploy_reaches_the_browser(client):
+    """app.js goes out with no Cache-Control; an unversioned URL let a browser keep
+    running the old script against new markup (the device -> method lock did nothing)."""
+    import hashlib
+    import re
+    html = client.get("/brews/new").text
+    m = re.search(r'src="/static/js/app\.js\?v=([0-9a-f]+)"', html)
+    assert m, "app.js should be loaded with a version"
+    with open("app/static/js/app.js", "rb") as f:
+        assert m.group(1) == hashlib.md5(f.read()).hexdigest()[:10]
+    assert re.search(r'href="/static/css/style\.css\?v=[0-9a-f]+"', html)
+    # The versioned URL still serves the file.
+    assert client.get(f"/static/js/app.js?v={m.group(1)}").status_code == 200
